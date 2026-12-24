@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1080, height=1920, initial-scale=1.0">
+<title>Messi vs Ronaldo Live</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Impact', 'Arial Black', sans-serif; }
+  body {
+    width: 1080px; height: 1920px; overflow: hidden; position: relative;
+    background: radial-gradient(circle at 50% 35%, #1e90ff 0%, #003b99 55%, #001540 100%);
+    color: #fff;
+  }
+
+  /* Top Red Banner */
+  .top-banner {
+    position: absolute; top: 55px; left: 50%; transform: translateX(-50%);
+    width: 960px; padding: 22px 20px; text-align: center;
+    background: linear-gradient(90deg, #b80000, #e60000, #b80000);
+    border: 6px solid #fff; border-radius: 28px;
+    box-shadow: 0 14px 35px rgba(0,0,0,0.65); z-index: 10;
+  }
+  .top-banner span.yellow {
+    font-size: 96px; color: #ffe600; letter-spacing: 2px;
+    -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000;
+  }
+  .top-banner span.vs {
+    font-size: 76px; color: #fff; margin: 0 16px;
+    -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000;
+  }
+
+  /* Players Area */
+  .players {
+    position: absolute; top: 260px; left: 0; width: 1080px; height: 920px;
+    display: flex; justify-content: space-between; align-items: flex-end; z-index: 5;
+  }
+  .player-box { width: 540px; height: 900px; display: flex; align-items: flex-end; justify-content: center; }
+  .player-box img {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+    filter: drop-shadow(0 10px 25px rgba(0,0,0,0.7));
+  }
+
+  /* Scoreboard & Dice Card */
+  .board-card {
+    position: absolute; top: 1120px; left: 50%; transform: translateX(-50%);
+    width: 840px; height: 530px; border-radius: 36px;
+    border: 10px solid #ffd000; outline: 6px solid #000;
+    overflow: hidden; background: #fff;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8); z-index: 15;
+  }
+  .scores-row { display: flex; width: 100%; height: 275px; }
+  .score-box {
+    width: 50%; height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 175px; color: #fff; text-shadow: 0 8px 18px rgba(0,0,0,0.45);
+  }
+  .score-left { background: linear-gradient(180deg, #0056d6, #003594); border-right: 4px solid #fff; }
+  .score-right { background: linear-gradient(180deg, #d60000, #8a0000); border-left: 4px solid #fff; }
+
+  .dice-row {
+    width: 100%; height: 235px; background: #f4f6f9;
+    display: flex; align-items: center; justify-content: space-around; padding: 0 50px;
+  }
+  .dice {
+    width: 175px; height: 175px; background: #fff; border-radius: 30px;
+    box-shadow: inset 0 -10px 18px rgba(0,0,0,0.12), 0 12px 24px rgba(0,0,0,0.28);
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    padding: 22px; gap: 10px; transition: transform 0.25s ease;
+  }
+  .dice.rolling { transform: rotate(360deg) scale(1.12); }
+  .pip { width: 32px; height: 32px; background: #111; border-radius: 50%; margin: auto; visibility: hidden; }
+  .pip.show { visibility: visible; }
+
+  .turn-dot {
+    width: 48px; height: 48px; border-radius: 50%; background: #00ff44;
+    box-shadow: 0 0 28px #00ff44, 0 0 50px #00ff44;
+    transition: transform 0.3s ease;
+  }
+  .turn-dot.left { transform: translateX(-25px); }
+  .turn-dot.right { transform: translateX(25px); }
+
+  /* Bottom Name Bar */
+  .bottom-bar {
+    position: absolute; bottom: 55px; left: 50%; transform: translateX(-50%);
+    width: 1020px; height: 150px; display: flex; align-items: center; justify-content: space-between; z-index: 15;
+  }
+  .pill {
+    width: 430px; height: 105px; border-radius: 55px; border: 6px solid #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 62px; letter-spacing: 2px; font-style: italic;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+  }
+  .pill-left { background: linear-gradient(90deg, #003594, #0077ff); padding-left: 70px; }
+  .pill-right { background: linear-gradient(90deg, #ff1e1e, #990000); padding-right: 70px; }
+  .flag-circle {
+    position: absolute; width: 145px; height: 145px; border-radius: 50%;
+    border: 7px solid #ffd000; outline: 4px solid #000;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 75px; background: #fff; box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+  }
+  .flag-left { left: 0; background: linear-gradient(180deg, #74acdf 33%, #fff 33%, #fff 66%, #74acdf 66%); }
+  .flag-right { right: 0; background: linear-gradient(90deg, #006600 40%, #ff0000 40%); }
+  .vs-badge {
+    font-size: 115px; color: #ffe600; font-style: italic;
+    -webkit-text-stroke: 5px #000; text-shadow: 0 0 25px #ff9900;
+  }
+
+  /* BIG Comment Popup */
+  #comment-popup {
+    position: absolute; top: 580px; left: 50%; transform: translate(-50%, -50%) scale(0.7);
+    width: 940px; padding: 38px 42px; border-radius: 36px;
+    background: rgba(10, 15, 35, 0.95); border: 8px solid #ffd000;
+    box-shadow: 0 25px 70px rgba(0,0,0,0.9); text-align: center;
+    opacity: 0; pointer-events: none; transition: all 0.35s ease; z-index: 99;
+  }
+  #comment-popup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #popup-user { font-size: 56px; color: #ffe600; margin-bottom: 16px; font-family: Arial, sans-serif; font-weight: 900; }
+  #popup-text { font-size: 46px; color: #fff; font-family: Arial, sans-serif; font-weight: 700; line-height: 1.3; word-wrap: break-word; }
+  #popup-thanks { margin-top: 20px; font-size: 34px; color: #00ff88; font-family: Arial, sans-serif; font-weight: 700; }
+</style>
+</head>
+<body>
+
+  <div class="top-banner">
+    <span class="yellow">MESSI</span><span class="vs">VS</span><span class="yellow">RONALDO</span>
+  </div>
+
+  <div class="players">
+    <div class="player-box"><img src="assets/messi.png" alt="Messi"></div>
+    <div class="player-box"><img src="assets/ronaldo.png" alt="Ronaldo"></div>
+  </div>
+
+  <div class="board-card">
+    <div class="scores-row">
+      <div class="score-box score-left" id="score-messi">0</div>
+      <div class="score-box score-right" id="score-ronaldo">0</div>
+    </div>
+    <div class="dice-row">
+      <div class="dice" id="dice-messi"></div>
+      <div class="turn-dot left" id="turn-dot"></div>
+      <div class="dice" id="dice-ronaldo"></div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="flag-circle flag-left">☀️</div>
+    <div class="pill pill-left">MESSI</div>
+    <div class="vs-badge">VS</div>
+    <div class="pill pill-right">RONALDO</div>
+    <div class="flag-circle flag-right">🛡️</div>
+  </div>
+
+  <div id="comment-popup">
+    <div id="popup-user"></div>
+    <div id="popup-text"></div>
+    <div id="popup-thanks">❤️ Comment karne ke liye Dhanyawad!</div>
+  </div>
+
+<script>
+  const pipMap = {
+    1: [4], 2: [0,8], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8]
+  };
+  function drawDice(id, val) {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement('div');
+      p.className = 'pip' + (pipMap[val].includes(i) ? ' show' : '');
+      el.appendChild(p);
+    }
+  }
+  drawDice('dice-messi', 6);
+  drawDice('dice-ronaldo', 2);
+
+  let scoreM = 0, scoreR = 0, turn = 'messi';
+  setInterval(() => {
+    const isM = (turn === 'messi');
+    const diceEl = document.getElementById(isM ? 'dice-messi' : 'dice-ronaldo');
+    const dotEl = document.getElementById('turn-dot');
+    dotEl.className = 'turn-dot ' + (isM ? 'left' : 'right');
+    diceEl.classList.add('rolling');
+
+    setTimeout(() => {
+      const val = Math.floor(Math.random() * 6) + 1;
+      drawDice(isM ? 'dice-messi' : 'dice-ronaldo', val);
+      diceEl.classList.remove('rolling');
+      if (isM) { scoreM += val; document.getElementById('score-messi').innerText = scoreM; }
+      else { scoreR += val; document.getElementById('score-ronaldo').innerText = scoreR; }
+      turn = isM ? 'ronaldo' : 'messi';
+    }, 350);
+  }, 4000);
+
+  // WebSocket for Live Comments Popup
+  function connectWS() {
+    const ws = new WebSocket('ws://localhost:8765');
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      document.getElementById('popup-user').innerText = data.user;
+      document.getElementById('popup-text').innerText = data.msg;
+      const box = document.getElementById('comment-popup');
+      box.classList.add('show');
+      setTimeout(() => box.classList.remove('show'), 4500);
+    };
+    ws.onclose = () => setTimeout(connectWS, 3000);
+  }
+  connectWS();
+</script>
+</body>
+</html>
