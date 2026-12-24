@@ -8,7 +8,7 @@ on:
 jobs:
   stream:
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -41,4 +41,4 @@ jobs:
             -f pulse -i virtual_speaker.monitor \
             -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -g 60 \
             -c:a aac -b:a 128k -ar 44100 \
-            -t 7200 -f flv "rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}"
+            -t 8400 -f flv "rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}"
