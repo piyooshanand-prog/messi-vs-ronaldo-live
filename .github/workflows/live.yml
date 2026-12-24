@@ -1,0 +1,44 @@
+name: Daily Messi vs Ronaldo 2Hr Live
+
+on:
+  schedule:
+    - cron: '30 13 * * *'  # 13:30 UTC = 7:00 PM IST daily
+  workflow_dispatch:       # Manual test button
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb pulseaudio ffmpeg chromium-browser python3-pip
+          pip install -r requirements.txt
+
+      - name: Start Virtual Display, Audio & Stream
+        env:
+          YT_STREAM_KEY: ${{ secrets.YT_STREAM_KEY }}
+          YT_CHANNEL_HANDLE: ${{ secrets.YT_CHANNEL_HANDLE }}
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=virtual_speaker
+          pactl set-default-sink virtual_speaker
+
+          Xvfb :99 -screen 0 1080x1920x24 &
+          export DISPLAY=:99
+          sleep 2
+
+          python3 bot.py &
+          sleep 3
+
+          chromium-browser --no-sandbox --disable-gpu --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
+          sleep 5
+
+          ffmpeg -re -f x11grab -video_size 1080x1920 -framerate 30 -i :99.0 \
+            -f pulse -i virtual_speaker.monitor \
+            -c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -g 60 \
+            -c:a aac -b:a 128k -ar 44100 \
+            -t 7200 -f flv "rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}"
