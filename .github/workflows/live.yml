@@ -2,7 +2,7 @@ name: Daily Messi vs Ronaldo 2Hr Live
 
 on:
   schedule:
-    - cron: '30 13 * * *'  # 13:30 UTC = 7:00 PM IST daily
+    - cron: '30 16 * * *'  # 16:30 UTC = 10:00 PM IST daily
   workflow_dispatch:       # Manual test button
 
 jobs:
