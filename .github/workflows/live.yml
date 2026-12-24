@@ -2,8 +2,11 @@ name: Daily Messi vs Ronaldo 2Hr Live
 
 on:
   schedule:
-    - cron: '30 16 * * *'  # 16:30 UTC = 10:00 PM IST daily
-  workflow_dispatch:       # Manual test button
+    - cron: '30 16 * * *'  # 10:00 PM IST daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   stream:
@@ -12,11 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install System Dependencies
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb pulseaudio ffmpeg chromium-browser python3-pip
+          sudo apt-get install -y xvfb pulseaudio ffmpeg chromium-browser python3-pip fonts-dejavu-core
           pip install -r requirements.txt
+
+      - name: Create Broadcast, Shuffle Metadata & Thumbnail
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python3 create_broadcast.py
+          git config user.name "AutoLive Bot"
+          git config user.email "bot@github.com"
+          git add state.json
+          git commit -m "Update live number" || true
+          git push
 
       - name: Start Virtual Display, Audio & Stream
         env:
