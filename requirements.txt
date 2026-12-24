@@ -1,0 +1,4 @@
+pytchat
+edge-tts
+websockets
+requests
