@@ -12,35 +12,31 @@
     color: #fff;
   }
 
-  /* Top Red Banner */
   .top-banner {
-    position: absolute; top: 55px; left: 50%; transform: translateX(-50%);
-    width: 960px; padding: 22px 20px; text-align: center;
+    position: absolute; top: 45px; left: 50%; transform: translateX(-50%);
+    width: 960px; padding: 20px; text-align: center;
     background: linear-gradient(90deg, #b80000, #e60000, #b80000);
     border: 6px solid #fff; border-radius: 28px;
     box-shadow: 0 14px 35px rgba(0,0,0,0.65); z-index: 10;
   }
-  .top-banner span.yellow {
-    font-size: 96px; color: #ffe600; letter-spacing: 2px;
-    -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000;
-  }
-  .top-banner span.vs {
-    font-size: 76px; color: #fff; margin: 0 16px;
-    -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000;
+  .top-banner span.yellow { font-size: 94px; color: #ffe600; -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000; }
+  .top-banner span.vs { font-size: 74px; color: #fff; margin: 0 16px; -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000; }
+
+  /* Target Badge */
+  .target-badge {
+    position: absolute; top: 205px; left: 50%; transform: translateX(-50%);
+    background: #ffd000; color: #000; font-size: 44px; padding: 10px 42px;
+    border-radius: 50px; border: 5px solid #000; letter-spacing: 2px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6); z-index: 12;
   }
 
-  /* Players Area */
   .players {
-    position: absolute; top: 260px; left: 0; width: 1080px; height: 920px;
+    position: absolute; top: 270px; left: 0; width: 1080px; height: 900px;
     display: flex; justify-content: space-between; align-items: flex-end; z-index: 5;
   }
-  .player-box { width: 540px; height: 900px; display: flex; align-items: flex-end; justify-content: center; }
-  .player-box img {
-    max-width: 100%; max-height: 100%; object-fit: contain;
-    filter: drop-shadow(0 10px 25px rgba(0,0,0,0.7));
-  }
+  .player-box { width: 540px; height: 880px; display: flex; align-items: flex-end; justify-content: center; }
+  .player-box img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 10px 25px rgba(0,0,0,0.7)); }
 
-  /* Scoreboard & Dice Card */
   .board-card {
     position: absolute; top: 1120px; left: 50%; transform: translateX(-50%);
     width: 840px; height: 530px; border-radius: 36px;
@@ -51,7 +47,7 @@
   .scores-row { display: flex; width: 100%; height: 275px; }
   .score-box {
     width: 50%; height: 100%; display: flex; align-items: center; justify-content: center;
-    font-size: 175px; color: #fff; text-shadow: 0 8px 18px rgba(0,0,0,0.45);
+    font-size: 155px; color: #fff; text-shadow: 0 8px 18px rgba(0,0,0,0.45);
   }
   .score-left { background: linear-gradient(180deg, #0056d6, #003594); border-right: 4px solid #fff; }
   .score-right { background: linear-gradient(180deg, #d60000, #8a0000); border-left: 4px solid #fff; }
@@ -72,13 +68,11 @@
 
   .turn-dot {
     width: 48px; height: 48px; border-radius: 50%; background: #00ff44;
-    box-shadow: 0 0 28px #00ff44, 0 0 50px #00ff44;
-    transition: transform 0.3s ease;
+    box-shadow: 0 0 28px #00ff44, 0 0 50px #00ff44; transition: transform 0.3s ease;
   }
   .turn-dot.left { transform: translateX(-25px); }
   .turn-dot.right { transform: translateX(25px); }
 
-  /* Bottom Name Bar */
   .bottom-bar {
     position: absolute; bottom: 55px; left: 50%; transform: translateX(-50%);
     width: 1020px; height: 150px; display: flex; align-items: center; justify-content: space-between; z-index: 15;
@@ -86,36 +80,38 @@
   .pill {
     width: 430px; height: 105px; border-radius: 55px; border: 6px solid #fff;
     display: flex; align-items: center; justify-content: center;
-    font-size: 62px; letter-spacing: 2px; font-style: italic;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    font-size: 62px; letter-spacing: 2px; font-style: italic; box-shadow: 0 10px 25px rgba(0,0,0,0.6);
   }
   .pill-left { background: linear-gradient(90deg, #003594, #0077ff); padding-left: 70px; }
   .pill-right { background: linear-gradient(90deg, #ff1e1e, #990000); padding-right: 70px; }
   .flag-circle {
     position: absolute; width: 145px; height: 145px; border-radius: 50%;
     border: 7px solid #ffd000; outline: 4px solid #000;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 75px; background: #fff; box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center; font-size: 75px; background: #fff;
   }
   .flag-left { left: 0; background: linear-gradient(180deg, #74acdf 33%, #fff 33%, #fff 66%, #74acdf 66%); }
   .flag-right { right: 0; background: linear-gradient(90deg, #006600 40%, #ff0000 40%); }
-  .vs-badge {
-    font-size: 115px; color: #ffe600; font-style: italic;
-    -webkit-text-stroke: 5px #000; text-shadow: 0 0 25px #ff9900;
-  }
+  .vs-badge { font-size: 115px; color: #ffe600; font-style: italic; -webkit-text-stroke: 5px #000; text-shadow: 0 0 25px #ff9900; }
 
   /* BIG Comment Popup */
-  #comment-popup {
-    position: absolute; top: 580px; left: 50%; transform: translate(-50%, -50%) scale(0.7);
-    width: 940px; padding: 38px 42px; border-radius: 36px;
-    background: rgba(10, 15, 35, 0.95); border: 8px solid #ffd000;
-    box-shadow: 0 25px 70px rgba(0,0,0,0.9); text-align: center;
+  #comment-popup, #promo-popup, #winner-popup {
+    position: absolute; top: 620px; left: 50%; transform: translate(-50%, -50%) scale(0.7);
+    width: 950px; padding: 40px; border-radius: 36px; text-align: center;
     opacity: 0; pointer-events: none; transition: all 0.35s ease; z-index: 99;
   }
-  #comment-popup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #comment-popup { background: rgba(10, 15, 35, 0.96); border: 8px solid #ffd000; box-shadow: 0 25px 70px rgba(0,0,0,0.9); }
+  #promo-popup { background: linear-gradient(135deg, #d60000, #ff4500); border: 10px solid #fff; box-shadow: 0 25px 80px rgba(0,0,0,0.95); }
+  #winner-popup { background: linear-gradient(135deg, #002266, #000); border: 12px solid #ffd000; box-shadow: 0 0 100px #ffd000; }
+
+  .show { opacity: 1 !important; transform: translate(-50%, -50%) scale(1) !important; }
   #popup-user { font-size: 56px; color: #ffe600; margin-bottom: 16px; font-family: Arial, sans-serif; font-weight: 900; }
-  #popup-text { font-size: 46px; color: #fff; font-family: Arial, sans-serif; font-weight: 700; line-height: 1.3; word-wrap: break-word; }
+  #popup-text { font-size: 46px; color: #fff; font-family: Arial, sans-serif; font-weight: 700; word-wrap: break-word; }
   #popup-thanks { margin-top: 20px; font-size: 34px; color: #00ff88; font-family: Arial, sans-serif; font-weight: 700; }
+
+  .promo-title { font-size: 82px; color: #ffe600; -webkit-text-stroke: 3px #000; margin-bottom: 15px; }
+  .promo-sub { font-size: 48px; color: #fff; font-family: Arial, sans-serif; font-weight: 900; }
+  .winner-title { font-size: 95px; color: #ffe600; -webkit-text-stroke: 4px #000; }
+  .winner-sub { font-size: 52px; color: #00ff88; margin-top: 20px; font-family: Arial, sans-serif; font-weight: 900; }
 </style>
 </head>
 <body>
@@ -123,6 +119,7 @@
   <div class="top-banner">
     <span class="yellow">MESSI</span><span class="vs">VS</span><span class="yellow">RONALDO</span>
   </div>
+  <div class="target-badge">🎯 TARGET: 3000</div>
 
   <div class="players">
     <div class="player-box"><img src="assets/messi.png" alt="Messi"></div>
@@ -152,13 +149,22 @@
   <div id="comment-popup">
     <div id="popup-user"></div>
     <div id="popup-text"></div>
-    <div id="popup-thanks">❤️ Thanks for Commenting!</div>
+    <div id="popup-thanks">❤️ Thanks for commenting!</div>
+  </div>
+
+  <div id="promo-popup">
+    <div class="promo-title">👍 LIKE & SUBSCRIBE!</div>
+    <div class="promo-sub">COMMENT YOUR FAVORITE: MESSI OR RONALDO? ⚽</div>
+  </div>
+
+  <div id="winner-popup">
+    <div class="winner-title" id="winner-name">🏆 WINNER!</div>
+    <div class="winner-sub">TARGET 3000 COMPLETED!</div>
   </div>
 
 <script>
-  const pipMap = {
-    1: [4], 2: [0,8], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8]
-  };
+  const TARGET = 3000;
+  const pipMap = { 1: [4], 2: [0,8], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8] };
   function drawDice(id, val) {
     const el = document.getElementById(id);
     el.innerHTML = '';
@@ -171,34 +177,50 @@
   drawDice('dice-messi', 6);
   drawDice('dice-ronaldo', 2);
 
-  let scoreM = 0, scoreR = 0, turn = 'messi';
-  setInterval(() => {
+  let scoreM = 0, scoreR = 0, turn = 'messi', gameOver = false, ws = null;
+
+  const gameLoop = setInterval(() => {
+    if (gameOver) return;
     const isM = (turn === 'messi');
     const diceEl = document.getElementById(isM ? 'dice-messi' : 'dice-ronaldo');
-    const dotEl = document.getElementById('turn-dot');
-    dotEl.className = 'turn-dot ' + (isM ? 'left' : 'right');
+    document.getElementById('turn-dot').className = 'turn-dot ' + (isM ? 'left' : 'right');
     diceEl.classList.add('rolling');
 
     setTimeout(() => {
       const val = Math.floor(Math.random() * 6) + 1;
       drawDice(isM ? 'dice-messi' : 'dice-ronaldo', val);
       diceEl.classList.remove('rolling');
+
       if (isM) { scoreM += val; document.getElementById('score-messi').innerText = scoreM; }
       else { scoreR += val; document.getElementById('score-ronaldo').innerText = scoreR; }
+
+      if (scoreM >= TARGET || scoreR >= TARGET) {
+        gameOver = true;
+        clearInterval(gameLoop);
+        const winner = scoreM >= TARGET ? "MESSI" : "RONALDO";
+        document.getElementById('winner-name').innerText = "🏆 " + winner + " WINS!";
+        document.getElementById('winner-popup').classList.add('show');
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: "winner", player: winner }));
+      }
       turn = isM ? 'ronaldo' : 'messi';
     }, 350);
   }, 4000);
 
-  // WebSocket for Live Comments Popup
   function connectWS() {
-    const ws = new WebSocket('ws://localhost:8765');
+    ws = new WebSocket('ws://localhost:8765');
     ws.onmessage = (e) => {
       const data = JSON.parse(e.data);
-      document.getElementById('popup-user').innerText = data.user;
-      document.getElementById('popup-text').innerText = data.msg;
-      const box = document.getElementById('comment-popup');
-      box.classList.add('show');
-      setTimeout(() => box.classList.remove('show'), 4500);
+      if (data.type === "promo") {
+        const box = document.getElementById('promo-popup');
+        box.classList.add('show');
+        setTimeout(() => box.classList.remove('show'), 6000);
+      } else if (data.type === "comment") {
+        document.getElementById('popup-user').innerText = data.user;
+        document.getElementById('popup-text').innerText = data.msg;
+        const box = document.getElementById('comment-popup');
+        box.classList.add('show');
+        setTimeout(() => box.classList.remove('show'), 4500);
+      }
     };
     ws.onclose = () => setTimeout(connectWS, 3000);
   }
