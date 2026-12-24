@@ -1,8 +1,8 @@
 import asyncio, json, os, re, subprocess, threading, http.server, socketserver
 import requests, pytchat, edge_tts, websockets
 
-CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@YourChannelHandle")
-VOICE = "hi-IN-MadhurNeural"  # Female voice ke liye: hi-IN-SwaraNeural
+CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@diceoffootball")
+VOICE = "en-US-GuyNeural"  # Global English Male Voice
 CLIENTS = set()
 COMMENT_QUEUE = asyncio.Queue()
 
@@ -38,8 +38,8 @@ async def broadcast(user, msg):
 async def tts_worker():
     while True:
         user, msg = await COMMENT_QUEUE.get()
-        clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", user).strip()[:25] or "Dost"
-        speech = f"{clean_name} ji, comment karne ke liye bahut bahut dhanyawad!"
+        clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", user).strip()[:25] or "Friend"
+        speech = f"Thank you {clean_name} for commenting!"
         await broadcast(user, msg[:80])
         try:
             communicate = edge_tts.Communicate(speech, VOICE)
