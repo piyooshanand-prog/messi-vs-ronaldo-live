@@ -2,9 +2,9 @@ import asyncio, json, os, re, subprocess, threading, http.server, socketserver
 import requests, pytchat, edge_tts, websockets
 
 CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@diceoffootball")
-VOICE = "en-US-GuyNeural"  # Global English Male Voice
+VOICE = "en-US-GuyNeural"
 CLIENTS = set()
-COMMENT_QUEUE = asyncio.Queue()
+SPEECH_QUEUE = asyncio.Queue()
 
 def start_http():
     handler = http.server.SimpleHTTPRequestHandler
@@ -20,38 +20,58 @@ def get_live_video_id(handle):
     except Exception:
         return None
 
-async def ws_handler(websocket):
-    CLIENTS.add(websocket)
-    try:
-        await websocket.wait_closed()
-    finally:
-        CLIENTS.discard(websocket)
-
-async def broadcast(user, msg):
-    payload = json.dumps({"user": user, "msg": msg})
+async def broadcast(payload_dict):
+    payload = json.dumps(payload_dict)
     for ws in list(CLIENTS):
         try:
             await ws.send(payload)
         except Exception:
             CLIENTS.discard(ws)
 
+async def ws_handler(websocket):
+    CLIENTS.add(websocket)
+    try:
+        async for message in websocket:
+            data = json.loads(message)
+            if data.get("event") == "winner":
+                winner = data.get("player", "THE WINNER")
+                await SPEECH_QUEUE.put(("winner", winner, ""))
+    finally:
+        CLIENTS.discard(websocket)
+
+async def speak(text):
+    try:
+        communicate = edge_tts.Communicate(text, VOICE)
+        await communicate.save("/tmp/voice.mp3")
+        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "/tmp/voice.mp3"], timeout=15)
+    except Exception as e:
+        print("TTS error:", e)
+
 async def tts_worker():
     while True:
-        user, msg = await COMMENT_QUEUE.get()
-        clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", user).strip()[:25] or "Friend"
-        speech = f"Thank you {clean_name} for commenting!"
-        await broadcast(user, msg[:80])
-        try:
-            communicate = edge_tts.Communicate(speech, VOICE)
-            await communicate.save("/tmp/thanks.mp3")
-            subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "/tmp/thanks.mp3"], timeout=12)
-        except Exception as e:
-            print("TTS error:", e)
+        kind, user_or_winner, msg = await SPEECH_QUEUE.get()
+        if kind == "winner":
+            await speak(f"Target 3000 completed! Congratulations, {user_or_winner} wins today's battle! Thanks for watching, see you tomorrow!")
+            await asyncio.sleep(10)
+            subprocess.run(["pkill", "-INT", "ffmpeg"])  # Cleanly stops the live stream
+            os._exit(0)
+        elif kind == "promo":
+            await broadcast({"type": "promo"})
+            await speak("Don't forget to hit the like button and subscribe to the channel! Comment Messi or Ronaldo right now!")
+        elif kind == "comment":
+            clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", user_or_winner).strip()[:25] or "Friend"
+            await broadcast({"type": "comment", "user": user_or_winner, "msg": msg[:80]})
+            await speak(f"Thank you {clean_name} for commenting!")
         await asyncio.sleep(1.5)
+
+async def promo_timer():
+    while True:
+        await asyncio.sleep(240)  # Har 4 minute mein Like & Subscribe popup + voice
+        await SPEECH_QUEUE.put(("promo", "", ""))
 
 async def chat_reader():
     video_id = None
-    for _ in range(30):  # Wait up to 5 mins for YouTube stream to go live
+    for _ in range(30):
         video_id = get_live_video_id(CHANNEL_HANDLE)
         if video_id:
             print("Found Live Video ID:", video_id)
@@ -59,20 +79,19 @@ async def chat_reader():
         await asyncio.sleep(10)
 
     if not video_id:
-        print("Live Video ID not found. Dice will still run without comments.")
         return
 
     chat = pytchat.create(video_id=video_id)
     while chat.is_alive():
         for c in chat.get().sync_items():
-            if COMMENT_QUEUE.qsize() < 15:
-                await COMMENT_QUEUE.put((c.author.name, c.message))
+            if SPEECH_QUEUE.qsize() < 15:
+                await SPEECH_QUEUE.put(("comment", c.author.name, c.message))
         await asyncio.sleep(1)
 
 async def main():
     threading.Thread(target=start_http, daemon=True).start()
     async with websockets.serve(ws_handler, "localhost", 8765):
-        await asyncio.gather(tts_worker(), chat_reader())
+        await asyncio.gather(tts_worker(), promo_timer(), chat_reader())
 
 if __name__ == "__main__":
     asyncio.run(main())
