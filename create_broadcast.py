@@ -1,4 +1,5 @@
 import json, os, random, glob
+from datetime import datetime, timedelta, timezone
 from PIL import Image, ImageDraw, ImageFont
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -110,7 +111,8 @@ broadcast = youtube.liveBroadcasts().insert(
         "snippet": {
             "title": title,
             "description": description,
-            "scheduledStartTime": "2026-01-01T00:00:00Z"
+            "scheduledStartTime": (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
         },
         "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
         "contentDetails": {
