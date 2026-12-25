@@ -2,8 +2,8 @@ name: Daily Messi vs Ronaldo 2Hr Live
 
 on:
   schedule:
-    - cron: '30 16 * * *'  # 10:00 PM IST daily
-  workflow_dispatch:
+    - cron: '30 16 * * *'  # 16:30 UTC = 10:00 PM IST daily
+  workflow_dispatch:       # Manual test button
 
 permissions:
   contents: write
@@ -50,7 +50,7 @@ jobs:
           python3 bot.py &
           sleep 3
 
-          chromium-browser --no-sandbox --disable-gpu --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
+          chromium-browser --no-sandbox --disable-gpu --autoplay-policy=no-user-gesture-required --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
           sleep 5
 
           ffmpeg -re -f x11grab -video_size 1080x1920 -framerate 30 -i :99.0 \
