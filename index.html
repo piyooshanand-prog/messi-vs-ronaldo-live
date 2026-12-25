@@ -22,7 +22,6 @@
   .top-banner span.yellow { font-size: 94px; color: #ffe600; -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000; }
   .top-banner span.vs { font-size: 74px; color: #fff; margin: 0 16px; -webkit-text-stroke: 4px #000; text-shadow: 4px 6px 0 #000; }
 
-  /* Target Badge */
   .target-badge {
     position: absolute; top: 205px; left: 50%; transform: translateX(-50%);
     background: #ffd000; color: #000; font-size: 44px; padding: 10px 42px;
@@ -48,9 +47,11 @@
   .score-box {
     width: 50%; height: 100%; display: flex; align-items: center; justify-content: center;
     font-size: 155px; color: #fff; text-shadow: 0 8px 18px rgba(0,0,0,0.45);
+    transition: transform 0.08s ease, filter 0.08s ease;
   }
   .score-left { background: linear-gradient(180deg, #0056d6, #003594); border-right: 4px solid #fff; }
   .score-right { background: linear-gradient(180deg, #d60000, #8a0000); border-left: 4px solid #fff; }
+  .score-box.bump { transform: scale(1.08); filter: brightness(1.35); }
 
   .dice-row {
     width: 100%; height: 235px; background: #f4f6f9;
@@ -80,10 +81,18 @@
   .pill {
     width: 430px; height: 105px; border-radius: 55px; border: 6px solid #fff;
     display: flex; align-items: center; justify-content: center;
-    font-size: 62px; letter-spacing: 2px; font-style: italic; box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    font-size: 62px; letter-spacing: 2px; font-style: italic;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
   }
   .pill-left { background: linear-gradient(90deg, #003594, #0077ff); padding-left: 70px; }
   .pill-right { background: linear-gradient(90deg, #ff1e1e, #990000); padding-right: 70px; }
+  .pill.pressed {
+    transform: scale(0.90) translateY(6px);
+    filter: brightness(1.45);
+    box-shadow: 0 0 35px #ffe600;
+  }
+
   .flag-circle {
     position: absolute; width: 145px; height: 145px; border-radius: 50%;
     border: 7px solid #ffd000; outline: 4px solid #000;
@@ -93,7 +102,6 @@
   .flag-right { right: 0; background: linear-gradient(90deg, #006600 40%, #ff0000 40%); }
   .vs-badge { font-size: 115px; color: #ffe600; font-style: italic; -webkit-text-stroke: 5px #000; text-shadow: 0 0 25px #ff9900; }
 
-  /* BIG Comment Popup */
   #comment-popup, #promo-popup, #winner-popup {
     position: absolute; top: 620px; left: 50%; transform: translate(-50%, -50%) scale(0.7);
     width: 950px; padding: 40px; border-radius: 36px; text-align: center;
@@ -107,7 +115,6 @@
   #popup-user { font-size: 56px; color: #ffe600; margin-bottom: 16px; font-family: Arial, sans-serif; font-weight: 900; }
   #popup-text { font-size: 46px; color: #fff; font-family: Arial, sans-serif; font-weight: 700; word-wrap: break-word; }
   #popup-thanks { margin-top: 20px; font-size: 34px; color: #00ff88; font-family: Arial, sans-serif; font-weight: 700; }
-
   .promo-title { font-size: 82px; color: #ffe600; -webkit-text-stroke: 3px #000; margin-bottom: 15px; }
   .promo-sub { font-size: 48px; color: #fff; font-family: Arial, sans-serif; font-weight: 900; }
   .winner-title { font-size: 95px; color: #ffe600; -webkit-text-stroke: 4px #000; }
@@ -140,9 +147,9 @@
 
   <div class="bottom-bar">
     <div class="flag-circle flag-left">☀️</div>
-    <div class="pill pill-left">MESSI</div>
+    <div class="pill pill-left" id="btn-messi">MESSI</div>
     <div class="vs-badge">VS</div>
-    <div class="pill pill-right">RONALDO</div>
+    <div class="pill pill-right" id="btn-ronaldo">RONALDO</div>
     <div class="flag-circle flag-right">🛡️</div>
   </div>
 
@@ -165,6 +172,23 @@
 <script>
   const TARGET = 3000;
   const pipMap = { 1: [4], 2: [0,8], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8] };
+
+  // Crisp Pop Sound for Every +1 Point
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playPointSound(step) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520 + (step * 55), audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.11);
+  }
+
   function drawDice(id, val) {
     const el = document.getElementById(id);
     el.innerHTML = '';
@@ -177,7 +201,50 @@
   drawDice('dice-messi', 6);
   drawDice('dice-ronaldo', 2);
 
+  // Smart Balanced Dice (keeps the match close & exciting)
+  function getBalancedRoll(isMessi) {
+    const diff = isMessi ? (scoreM - scoreR) : (scoreR - scoreM);
+    let pool = [1, 2, 3, 4, 5, 6];
+    if (diff <= -15) pool = [3, 4, 5, 5, 6, 6];      // Trailing: comeback boost
+    else if (diff >= 15) pool = [1, 1, 2, 2, 3, 4];  // Leading: slight slow down
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   let scoreM = 0, scoreR = 0, turn = 'messi', gameOver = false, ws = null;
+
+  function addPointsOneByOne(isM, val) {
+    let count = 0;
+    const scoreEl = document.getElementById(isM ? 'score-messi' : 'score-ronaldo');
+    const btnEl = document.getElementById(isM ? 'btn-messi' : 'btn-ronaldo');
+
+    const stepTimer = setInterval(() => {
+      if (gameOver || count >= val) {
+        clearInterval(stepTimer);
+        return;
+      }
+      count++;
+      if (isM) { scoreM++; scoreEl.innerText = scoreM; }
+      else { scoreR++; scoreEl.innerText = scoreR; }
+
+      playPointSound(count);
+      scoreEl.classList.add('bump');
+      btnEl.classList.add('pressed');
+      setTimeout(() => {
+        scoreEl.classList.remove('bump');
+        btnEl.classList.remove('pressed');
+      }, 100);
+
+      if (scoreM >= TARGET || scoreR >= TARGET) {
+        gameOver = true;
+        clearInterval(stepTimer);
+        clearInterval(gameLoop);
+        const winner = scoreM >= TARGET ? "MESSI" : "RONALDO";
+        document.getElementById('winner-name').innerText = "🏆 " + winner + " WINS!";
+        document.getElementById('winner-popup').classList.add('show');
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: "winner", player: winner }));
+      }
+    }, 200);
+  }
 
   const gameLoop = setInterval(() => {
     if (gameOver) return;
@@ -187,24 +254,19 @@
     diceEl.classList.add('rolling');
 
     setTimeout(() => {
-      const val = Math.floor(Math.random() * 6) + 1;
+      const val = getBalancedRoll(isM);
       drawDice(isM ? 'dice-messi' : 'dice-ronaldo', val);
       diceEl.classList.remove('rolling');
 
-      if (isM) { scoreM += val; document.getElementById('score-messi').innerText = scoreM; }
-      else { scoreR += val; document.getElementById('score-ronaldo').innerText = scoreR; }
-
-      if (scoreM >= TARGET || scoreR >= TARGET) {
-        gameOver = true;
-        clearInterval(gameLoop);
-        const winner = scoreM >= TARGET ? "MESSI" : "RONALDO";
-        document.getElementById('winner-name').innerText = "🏆 " + winner + " WINS!";
-        document.getElementById('winner-popup').classList.add('show');
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: "winner", player: winner }));
+      // Send roll event for instant commentary ("Messi 5", "Ronaldo 4")
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ event: "roll", player: isM ? "messi" : "ronaldo", val: val }));
       }
+
+      addPointsOneByOne(isM, val);
       turn = isM ? 'ronaldo' : 'messi';
     }, 350);
-  }, 4000);
+  }, 4500);
 
   function connectWS() {
     ws = new WebSocket('ws://localhost:8765');
