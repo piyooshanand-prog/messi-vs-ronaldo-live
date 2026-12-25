@@ -5,13 +5,29 @@ CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@diceoffootball")
 VOICE = "en-US-GuyNeural"
 CLIENTS = set()
 SPEECH_QUEUE = asyncio.Queue()
+IS_SPEAKING = False
 
 def start_http():
     handler = http.server.SimpleHTTPRequestHandler
     with socketserver.TCPServer(("", 8000), handler) as httpd:
         httpd.serve_forever()
 
+async def prepare_roll_clips():
+    os.makedirs("/tmp/rolls", exist_ok=True)
+    for player in ["messi", "ronaldo"]:
+        for val in range(1, 7):
+            path = f"/tmp/rolls/{player}_{val}.mp3"
+            if not os.path.exists(path):
+                text = f"{player.capitalize()} {val}"
+                communicate = edge_tts.Communicate(text, VOICE)
+                await communicate.save(path)
+
 def get_live_video_id(handle):
+    if os.path.exists("/tmp/video_id.txt"):
+        with open("/tmp/video_id.txt") as f:
+            vid = f.read().strip()
+            if vid:
+                return vid
     url = f"https://www.youtube.com/{handle}/live"
     try:
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
@@ -36,16 +52,26 @@ async def ws_handler(websocket):
             if data.get("event") == "winner":
                 winner = data.get("player", "THE WINNER")
                 await SPEECH_QUEUE.put(("winner", winner, ""))
+            elif data.get("event") == "roll" and not IS_SPEAKING:
+                p = data.get("player")
+                v = data.get("val")
+                clip = f"/tmp/rolls/{p}_{v}.mp3"
+                if os.path.exists(clip):
+                    subprocess.Popen(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", clip])
     finally:
         CLIENTS.discard(websocket)
 
 async def speak(text):
+    global IS_SPEAKING
+    IS_SPEAKING = True
     try:
         communicate = edge_tts.Communicate(text, VOICE)
         await communicate.save("/tmp/voice.mp3")
         subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "/tmp/voice.mp3"], timeout=15)
     except Exception as e:
         print("TTS error:", e)
+    finally:
+        IS_SPEAKING = False
 
 async def tts_worker():
     while True:
@@ -53,7 +79,7 @@ async def tts_worker():
         if kind == "winner":
             await speak(f"Target 3000 completed! Congratulations, {user_or_winner} wins today's battle! Thanks for watching, see you tomorrow!")
             await asyncio.sleep(10)
-            subprocess.run(["pkill", "-INT", "ffmpeg"])  # Cleanly stops the live stream
+            subprocess.run(["pkill", "-INT", "ffmpeg"])
             os._exit(0)
         elif kind == "promo":
             await broadcast({"type": "promo"})
@@ -66,7 +92,7 @@ async def tts_worker():
 
 async def promo_timer():
     while True:
-        await asyncio.sleep(240)  # Har 4 minute mein Like & Subscribe popup + voice
+        await asyncio.sleep(240)
         await SPEECH_QUEUE.put(("promo", "", ""))
 
 async def chat_reader():
@@ -89,6 +115,7 @@ async def chat_reader():
         await asyncio.sleep(1)
 
 async def main():
+    await prepare_roll_clips()
     threading.Thread(target=start_http, daemon=True).start()
     async with websockets.serve(ws_handler, "localhost", 8765):
         await asyncio.gather(tts_worker(), promo_timer(), chat_reader())
