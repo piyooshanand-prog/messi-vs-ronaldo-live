@@ -5,12 +5,10 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-# 1. Load & Increment Live Number
 with open("state.json", "r") as f:
     state = json.load(f)
 live_num = state.get("live_number", 1)
 
-# 2. 225+ Unique Title Combinations
 HOOKS = [
     "Messi vs Ronaldo Live Dice Battle",
     "WHO IS THE GOAT? Messi vs Ronaldo",
@@ -47,7 +45,6 @@ ENDINGS = [
 ]
 title = f"🔴 LIVE {live_num} | {random.choice(HOOKS)} {random.choice(ENDINGS)}"[:99]
 
-# 3. Shuffled Descriptions
 DESC_INTROS = [
     f"Welcome to LIVE {live_num} of Messi vs Ronaldo Dice Battle!",
     f"LIVE {live_num} is ON! Who will reach Target 2000 first—Lionel Messi or Cristiano Ronaldo?",
@@ -62,7 +59,6 @@ description = (
     "#messi #ronaldo #messivsronaldo #football #live #cr7 #lm10 #shorts"
 )
 
-# 4. Shuffled Tags
 TAG_POOL = [
     "messi vs ronaldo", "messi", "ronaldo", "cr7", "lm10", "football live",
     "messi vs ronaldo live", "dice battle", "football game", "goat debate",
@@ -71,7 +67,6 @@ TAG_POOL = [
 ]
 tags = random.sample(TAG_POOL, 12) + [f"live {live_num}"]
 
-# 5. Pick Random Thumbnail & Draw "LIVE X" Badge
 thumbs = glob.glob("assets/thumbnails/*.jpg") + glob.glob("assets/thumbnails/*.png") + glob.glob("assets/thumbnails/*.jpeg")
 thumb_output = "/tmp/final_thumb.jpg"
 if thumbs:
@@ -88,12 +83,10 @@ if thumbs:
     bbox = draw.textbbox((0, 0), badge_text, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     pad = int(w * 0.03)
-    # Top-left Red Badge with White Border & Yellow Text
     draw.rounded_rectangle([pad, pad, pad + tw + pad*2, pad + th + pad*1.6], radius=20, fill=(220, 0, 0), outline=(255, 255, 255), width=6)
     draw.text((pad * 2, pad * 1.4), badge_text, font=font, fill=(255, 235, 0))
     img.save(thumb_output, "JPEG", quality=92)
 
-# 6. YouTube API Auth
 creds = Credentials(
     token=None,
     refresh_token=os.environ["YT_REFRESH_TOKEN"],
@@ -104,15 +97,14 @@ creds = Credentials(
 )
 youtube = build("youtube", "v3", credentials=creds)
 
-# 7. Create Live Broadcast (Auto-Start & Auto-Stop Enabled)
+start_time = (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
 broadcast = youtube.liveBroadcasts().insert(
     part="snippet,status,contentDetails",
     body={
         "snippet": {
             "title": title,
             "description": description,
-            "scheduledStartTime": (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-
+            "scheduledStartTime": start_time
         },
         "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
         "contentDetails": {
@@ -124,7 +116,6 @@ broadcast = youtube.liveBroadcasts().insert(
 ).execute()
 video_id = broadcast["id"]
 
-# Update Tags & Category (Sports = 17)
 youtube.videos().update(
     part="snippet",
     body={
@@ -138,19 +129,16 @@ youtube.videos().update(
     }
 ).execute()
 
-# Upload Custom Thumbnail
 if os.path.exists(thumb_output):
     youtube.thumbnails().set(
         videoId=video_id,
         media_body=MediaFileUpload(thumb_output, mimetype="image/jpeg")
     ).execute()
 
-# Bind to Existing Default Stream
 streams = youtube.liveStreams().list(part="id,cdn", mine=True).execute()
 stream_id = streams["items"][0]["id"]
 youtube.liveBroadcasts().bind(part="id,contentDetails", id=video_id, streamId=stream_id).execute()
 
-# Save Video ID for bot.py & Increment state.json
 with open("/tmp/video_id.txt", "w") as f:
     f.write(video_id)
 
