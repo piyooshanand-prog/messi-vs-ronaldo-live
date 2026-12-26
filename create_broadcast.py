@@ -14,7 +14,7 @@ live_num = state.get("live_number", 1)
 HOOKS = [
     "Messi vs Ronaldo Live Dice Battle",
     "WHO IS THE GOAT? Messi vs Ronaldo",
-    "Messi vs Ronaldo Target 3000 Challenge",
+    "Messi vs Ronaldo Target 2000 Challenge",
     "Argentina vs Portugal Dice War",
     "CR7 vs LM10 Ultimate Live Match",
     "Messi vs Ronaldo Non-Stop Dice Fight",
@@ -23,7 +23,7 @@ HOOKS = [
     "Messi vs Ronaldo Epic Dice Showdown",
     "Football GOAT Battle: Messi vs Ronaldo",
     "Messi vs Ronaldo Live Scoreboard Game",
-    "Ronaldo vs Messi Who Hits 3000 First?",
+    "Ronaldo vs Messi Who Hits 2000 First?",
     "Messi vs Ronaldo 2026 Dice Championship",
     "LM10 vs CR7 Live Interactive Battle",
     "Messi vs Ronaldo Real Fan Voting & Dice"
@@ -31,10 +31,10 @@ HOOKS = [
 ENDINGS = [
     "⚽🎲 Comment Your GOAT!",
     "🔥 Who Will Win?",
-    "🏆 Target 3000 Live!",
+    "🏆 Target 2000 Live!",
     "⚡ Vote in Chat Now!",
     "😱 Intense Match Live!",
-    "🎯 First to 3000 Wins!",
+    "🎯 First to 2000 Wins!",
     "👑 King of Football Live!",
     "💥 Don't Miss The Ending!",
     "🙌 Support Messi or Ronaldo!",
@@ -56,7 +56,7 @@ DESC_INTROS = [
 ]
 description = (
     f"{random.choice(DESC_INTROS)}\n\n"
-    "🎯 Target: 3000 Points\n"
+    "🎯 Target: 2000 Points\n"
     "💬 Comment your favorite player (Messi or Ronaldo) to get a LIVE shoutout with your name on screen!\n"
     "👍 Hit LIKE and SUBSCRIBE for daily battles!\n\n"
     "#messi #ronaldo #messivsronaldo #football #live #cr7 #lm10 #shorts"
