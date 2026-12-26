@@ -50,7 +50,7 @@ title = f"🔴 LIVE {live_num} | {random.choice(HOOKS)} {random.choice(ENDINGS)}
 # 3. Shuffled Descriptions
 DESC_INTROS = [
     f"Welcome to LIVE {live_num} of Messi vs Ronaldo Dice Battle!",
-    f"LIVE {live_num} is ON! Who will reach Target 3000 first—Lionel Messi or Cristiano Ronaldo?",
+    f"LIVE {live_num} is ON! Who will reach Target 2000 first—Lionel Messi or Cristiano Ronaldo?",
     f"Watch LIVE {live_num}: The ultimate football GOAT dice battle between LM10 and CR7!",
     f"Join LIVE {live_num} and support your favorite football legend in chat!"
 ]
