@@ -77,7 +77,7 @@ async def tts_worker():
     while True:
         kind, user_or_winner, msg = await SPEECH_QUEUE.get()
         if kind == "winner":
-            await speak(f"Target 3000 completed! Congratulations, {user_or_winner} wins today's battle! Thanks for watching, see you tomorrow!")
+            await speak(f"Target 2000 completed! Congratulations, {user_or_winner} wins today's battle! Thanks for watching, see you tomorrow!")
             await asyncio.sleep(10)
             subprocess.run(["pkill", "-INT", "ffmpeg"])
             os._exit(0)
