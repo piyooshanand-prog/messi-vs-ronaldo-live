@@ -48,13 +48,23 @@ jobs:
           sleep 2
 
           python3 bot.py &
-          sleep 3
+          sleep 5
 
-                    chromium-browser --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-software-rasterizer --autoplay-policy=no-user-gesture-required --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
+          chromium-browser --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-software-rasterizer --autoplay-policy=no-user-gesture-required --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
           sleep 6
 
           ffmpeg -thread_queue_size 1024 -f x11grab -video_size 1080x1920 -framerate 20 -i :99.0 \
             -thread_queue_size 1024 -f pulse -i virtual_speaker.monitor \
             -c:v libx264 -preset ultrafast -tune zerolatency -b:v 2500k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 40 \
             -c:a aac -b:a 128k -ar 44100 \
-            -t 8400 -f flv "rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}"
+            -map 0:v -map 1:a -flags +global_header \
+            -t 8400 -f tee "[f=flv]rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}|[f=flv]/tmp/live_record.flv" || true
+
+      - name: Cut & Upload Auto Shorts
+        if: always()
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python3 upload_shorts.py
