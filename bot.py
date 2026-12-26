@@ -1,4 +1,4 @@
-import asyncio, json, os, re, subprocess, threading, http.server, socketserver
+import asyncio, json, os, re, time, subprocess, threading, http.server, socketserver
 import requests, pytchat, edge_tts, websockets
 
 CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@diceoffootball")
@@ -6,6 +6,15 @@ VOICE = "en-US-GuyNeural"
 CLIENTS = set()
 SPEECH_QUEUE = asyncio.Queue()
 IS_SPEAKING = False
+START_TIME = time.time()
+HIGHLIGHTS = []
+
+def save_highlight(kind, label):
+    sec = max(0, int(time.time() - START_TIME))
+    if kind == "winner" or not HIGHLIGHTS or (sec - HIGHLIGHTS[-1]["time"] > 60):
+        HIGHLIGHTS.append({"time": sec, "kind": kind, "label": label})
+        with open("/tmp/highlights.json", "w") as f:
+            json.dump(HIGHLIGHTS, f)
 
 def start_http():
     handler = http.server.SimpleHTTPRequestHandler
@@ -49,10 +58,14 @@ async def ws_handler(websocket):
     try:
         async for message in websocket:
             data = json.loads(message)
-            if data.get("event") == "winner":
+            ev = data.get("event")
+            if ev == "winner":
                 winner = data.get("player", "THE WINNER")
+                save_highlight("winner", winner)
                 await SPEECH_QUEUE.put(("winner", winner, ""))
-            elif data.get("event") == "roll" and not IS_SPEAKING:
+            elif ev == "highlight":
+                save_highlight(data.get("kind", "lead"), data.get("leader", "MATCH"))
+            elif ev == "roll" and not IS_SPEAKING:
                 p = data.get("player")
                 v = data.get("val")
                 clip = f"/tmp/rolls/{p}_{v}.mp3"
