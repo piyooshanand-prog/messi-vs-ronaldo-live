@@ -1,4 +1,4 @@
-import json, os, random, subprocess
+import json, os, subprocess
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -6,6 +6,11 @@ from googleapiclient.http import MediaFileUpload
 VIDEO_FILE = "/tmp/live_record.flv"
 HIGHLIGHTS_FILE = "/tmp/highlights.json"
 VIDEO_ID_FILE = "/tmp/video_id.txt"
+DONE_MARKER = "/tmp/shorts_uploaded.done"
+
+if os.path.exists(DONE_MARKER):
+    print("Shorts already uploaded for this run, skipping.")
+    exit(0)
 
 if not os.path.exists(VIDEO_FILE):
     print("Recording not found, skipping shorts.")
@@ -21,18 +26,29 @@ if os.path.exists(HIGHLIGHTS_FILE):
     with open(HIGHLIGHTS_FILE) as f:
         highlights = json.load(f)
 
-selected = []
-winners = [h for h in highlights if h["kind"] == "winner"]
-others = [h for h in highlights if h["kind"] != "winner"]
-
-if others:
-    selected.extend(random.sample(others, min(2, len(others))))
-if winners:
-    selected.append(winners[-1])
-
-if not selected:
+if not highlights:
     print("No highlights recorded.")
     exit(0)
+
+# Priority score: winner > tie > lead (with minimum 120s spacing)
+priority = {"winner": 3, "tie": 2, "lead": 1}
+ranked = sorted(highlights, key=lambda h: (priority.get(h.get("kind"), 0), h.get("time", 0)), reverse=True)
+
+selected = []
+for h in ranked:
+    if len(selected) >= 2:
+        break
+    if all(abs(h.get("time", 0) - s.get("time", 0)) >= 120 for s in selected):
+        selected.append(h)
+
+# Fallback if fewer than 2 spaced highlights exist
+for h in ranked:
+    if len(selected) >= 2:
+        break
+    if h not in selected:
+        selected.append(h)
+
+selected = selected[:2]
 
 creds = Credentials(
     token=None,
@@ -47,20 +63,23 @@ youtube = build("youtube", "v3", credentials=creds)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 for idx, h in enumerate(selected, start=1):
-    t = h["time"]
+    t = max(0, int(h.get("time", 0)))
     start = max(0, t - 20)
     duration = 35
     out_file = f"/tmp/short_{idx}.mp4"
 
-    if h["kind"] == "winner":
-        top_text = f"{h['label']} WINS AT 2000!"
-        title = f"🏆 {h['label']} Wins Messi vs Ronaldo Dice Battle! #shorts #messivsronaldo"
-    elif h["kind"] == "tie":
+    kind = h.get("kind", "lead")
+    label = h.get("label", "MATCH")
+
+    if kind == "winner":
+        top_text = f"{label} WINS AT 2000!"
+        title = f"🏆 {label} Wins Messi vs Ronaldo Dice Battle! #shorts #messivsronaldo"
+    elif kind == "tie":
         top_text = "INSANE TIE MOMENT!"
         title = "😱 Crazy Tie! Messi vs Ronaldo Close Battle #shorts #football"
     else:
-        top_text = f"{h['label']} TAKES THE LEAD!"
-        title = f"🔥 {h['label']} Comeback! Messi vs Ronaldo #shorts #cr7 #lm10"
+        top_text = f"{label} TAKES THE LEAD!"
+        title = f"🔥 {label} Comeback! Messi vs Ronaldo #shorts #cr7 #lm10"
 
     vf = (
         f"drawtext=fontfile={FONT}:text='{top_text}':fontcolor=yellow:fontsize=62:"
@@ -100,3 +119,6 @@ for idx, h in enumerate(selected, start=1):
         media_body=MediaFileUpload(out_file, mimetype="video/mp4", resumable=True)
     ).execute()
     print(f"Uploaded Short {idx}: {title}")
+
+with open(DONE_MARKER, "w") as f:
+    f.write("ok")
