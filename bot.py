@@ -1,4 +1,4 @@
-import asyncio, json, os, re, time, subprocess, threading, http.server, socketserver
+import asyncio, json, os, re, time, signal, subprocess, threading, http.server, socketserver
 import requests, pytchat, edge_tts, websockets
 
 CHANNEL_HANDLE = os.environ.get("YT_CHANNEL_HANDLE", "@diceoffootball")
@@ -8,6 +8,8 @@ SPEECH_QUEUE = asyncio.Queue()
 IS_SPEAKING = False
 START_TIME = time.time()
 HIGHLIGHTS = []
+END_FLAG = "/tmp/match_ended.flag"
+MATCH_ENDED = False
 
 def save_highlight(kind, label):
     sec = max(0, int(time.time() - START_TIME))
@@ -15,6 +17,20 @@ def save_highlight(kind, label):
         HIGHLIGHTS.append({"time": sec, "kind": kind, "label": label})
         with open("/tmp/highlights.json", "w") as f:
             json.dump(HIGHLIGHTS, f)
+
+def stop_stream_processes():
+    # Graceful stop first, then force kill if still alive
+    for cmd in [
+        ["pkill", "-TERM", "-f", "ffmpeg"],
+        ["pkill", "-TERM", "-f", "chromium"],
+    ]:
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(4)
+    for cmd in [
+        ["pkill", "-KILL", "-f", "ffmpeg"],
+        ["pkill", "-KILL", "-f", "chromium"],
+    ]:
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def start_http():
     handler = http.server.SimpleHTTPRequestHandler
@@ -57,6 +73,8 @@ async def ws_handler(websocket):
     CLIENTS.add(websocket)
     try:
         async for message in websocket:
+            if MATCH_ENDED:
+                continue
             data = json.loads(message)
             ev = data.get("event")
             if ev == "winner":
@@ -70,7 +88,11 @@ async def ws_handler(websocket):
                 v = data.get("val")
                 clip = f"/tmp/rolls/{p}_{v}.mp3"
                 if os.path.exists(clip):
-                    subprocess.Popen(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", clip])
+                    subprocess.Popen(
+                        ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", clip],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
     finally:
         CLIENTS.discard(websocket)
 
@@ -80,20 +102,33 @@ async def speak(text):
     try:
         communicate = edge_tts.Communicate(text, VOICE)
         await communicate.save("/tmp/voice.mp3")
-        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "/tmp/voice.mp3"], timeout=15)
+        subprocess.run(
+            ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "/tmp/voice.mp3"],
+            timeout=20,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     except Exception as e:
         print("TTS error:", e)
     finally:
         IS_SPEAKING = False
 
 async def tts_worker():
+    global MATCH_ENDED
     while True:
         kind, user_or_winner, msg = await SPEECH_QUEUE.get()
         if kind == "winner":
+            if MATCH_ENDED:
+                continue
+            MATCH_ENDED = True
+            with open(END_FLAG, "w") as f:
+                f.write(user_or_winner)
             await speak(f"Target 2000 completed! Congratulations, {user_or_winner} wins today's battle! Thanks for watching, see you tomorrow!")
-            await asyncio.sleep(10)
-            subprocess.run(["pkill", "-INT", "ffmpeg"])
+            await asyncio.sleep(6)
+            stop_stream_processes()
             os._exit(0)
+        elif MATCH_ENDED:
+            continue
         elif kind == "promo":
             await broadcast({"type": "promo"})
             await speak("Don't forget to hit the like button and subscribe to the channel! Comment Messi or Ronaldo right now!")
@@ -104,34 +139,42 @@ async def tts_worker():
         await asyncio.sleep(1.5)
 
 async def promo_timer():
-    while True:
+    while not MATCH_ENDED:
         await asyncio.sleep(240)
-        await SPEECH_QUEUE.put(("promo", "", ""))
+        if not MATCH_ENDED:
+            await SPEECH_QUEUE.put(("promo", "", ""))
 
 async def chat_reader():
     video_id = None
     for _ in range(30):
+        if MATCH_ENDED:
+            return
         video_id = get_live_video_id(CHANNEL_HANDLE)
         if video_id:
             print("Found Live Video ID:", video_id)
             break
         await asyncio.sleep(10)
 
-    if not video_id:
+    if not video_id or MATCH_ENDED:
         return
 
     chat = pytchat.create(video_id=video_id)
-    while chat.is_alive():
+    while chat.is_alive() and not MATCH_ENDED:
         for c in chat.get().sync_items():
+            if MATCH_ENDED:
+                break
             if SPEECH_QUEUE.qsize() < 15:
                 await SPEECH_QUEUE.put(("comment", c.author.name, c.message))
         await asyncio.sleep(1)
 
 async def main():
+    if os.path.exists(END_FLAG):
+        os.remove(END_FLAG)
     await prepare_roll_clips()
     threading.Thread(target=start_http, daemon=True).start()
     async with websockets.serve(ws_handler, "localhost", 8765):
         await asyncio.gather(tts_worker(), promo_timer(), chat_reader())
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     asyncio.run(main())
