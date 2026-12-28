@@ -1,4 +1,4 @@
-import json, os, subprocess
+import json, os, random, subprocess
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
@@ -21,6 +21,16 @@ if os.path.exists(VIDEO_ID_FILE):
     with open(VIDEO_ID_FILE) as f:
         live_id = f.read().strip()
 
+live_num = ""
+if os.path.exists("state.json"):
+    try:
+        with open("state.json") as f:
+            st = json.load(f)
+            # state.json already incremented in create_broadcast.py
+            live_num = max(1, int(st.get("live_number", 2)) - 1)
+    except Exception:
+        live_num = ""
+
 highlights = []
 if os.path.exists(HIGHLIGHTS_FILE):
     with open(HIGHLIGHTS_FILE) as f:
@@ -30,7 +40,6 @@ if not highlights:
     print("No highlights recorded.")
     exit(0)
 
-# Priority score: winner > tie > lead (with minimum 120s spacing)
 priority = {"winner": 3, "tie": 2, "lead": 1}
 ranked = sorted(highlights, key=lambda h: (priority.get(h.get("kind"), 0), h.get("time", 0)), reverse=True)
 
@@ -41,7 +50,6 @@ for h in ranked:
     if all(abs(h.get("time", 0) - s.get("time", 0)) >= 120 for s in selected):
         selected.append(h)
 
-# Fallback if fewer than 2 spaced highlights exist
 for h in ranked:
     if len(selected) >= 2:
         break
@@ -49,6 +57,29 @@ for h in ranked:
         selected.append(h)
 
 selected = selected[:2]
+
+WINNER_TITLES = [
+    "🏆 {label} Finishes Target 2000 in Style! #{n} #shorts",
+    "🔥 {label} Wins the Dice War! Wait for End #{n} #shorts",
+    "👑 GOAT Moment: {label} Seals 2000 Points #{n} #shorts",
+    "⚡ Last-Stretch Drama! {label} Takes Crown #{n} #shorts",
+]
+TIE_TITLES = [
+    "😱 Scores Locked! Crazy Messi vs Ronaldo Tie #{n} #shorts",
+    "🤯 Neck-and-Neck Dice Tension! #{n} #shorts #football",
+    "🎲 Zero Gap! Insane Tie Moment #{n} #shorts",
+]
+LEAD_TITLES = [
+    "🚀 {label} Flips the Scoreboard! #{n} #shorts",
+    "⚽ Big Swing! {label} Grabs Control #{n} #shorts",
+    "💥 Comeback Alert: {label} Moves Ahead #{n} #shorts",
+    "👀 Can They Hold It? {label} Leads #{n} #shorts",
+]
+
+TAG_POOL = [
+    "shorts", "messi vs ronaldo", "messi", "ronaldo", "cr7", "lm10",
+    "football shorts", "dice battle", "goat debate", "live highlights", "soccer"
+]
 
 creds = Credentials(
     token=None,
@@ -61,6 +92,7 @@ creds = Credentials(
 youtube = build("youtube", "v3", credentials=creds)
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+n_tag = f"L{live_num}" if live_num else "LIVE"
 
 for idx, h in enumerate(selected, start=1):
     t = max(0, int(h.get("time", 0)))
@@ -69,17 +101,17 @@ for idx, h in enumerate(selected, start=1):
     out_file = f"/tmp/short_{idx}.mp4"
 
     kind = h.get("kind", "lead")
-    label = h.get("label", "MATCH")
+    label = str(h.get("label", "MATCH")).upper()
 
     if kind == "winner":
         top_text = f"{label} WINS AT 2000!"
-        title = f"🏆 {label} Wins Messi vs Ronaldo Dice Battle! #shorts #messivsronaldo"
+        title = random.choice(WINNER_TITLES).format(label=label, n=n_tag)
     elif kind == "tie":
         top_text = "INSANE TIE MOMENT!"
-        title = "😱 Crazy Tie! Messi vs Ronaldo Close Battle #shorts #football"
+        title = random.choice(TIE_TITLES).format(label=label, n=n_tag)
     else:
         top_text = f"{label} TAKES THE LEAD!"
-        title = f"🔥 {label} Comeback! Messi vs Ronaldo #shorts #cr7 #lm10"
+        title = random.choice(LEAD_TITLES).format(label=label, n=n_tag)
 
     vf = (
         f"drawtext=fontfile={FONT}:text='{top_text}':fontcolor=yellow:fontsize=62:"
@@ -98,7 +130,7 @@ for idx, h in enumerate(selected, start=1):
     subprocess.run(cmd, check=True)
 
     desc = (
-        f"{top_text}\n\n"
+        f"{top_text} (Live #{live_num or 'Today'})\n\n"
         f"🔴 Watch Full Live Match Here:\nhttps://youtu.be/{live_id}\n\n"
         "👍 LIKE & SUBSCRIBE for daily Messi vs Ronaldo battles!\n"
         "#shorts #messi #ronaldo #messivsronaldo #football #live"
@@ -108,7 +140,7 @@ for idx, h in enumerate(selected, start=1):
         "snippet": {
             "title": title[:99],
             "description": desc,
-            "tags": ["shorts", "messi vs ronaldo", "messi", "ronaldo", "football shorts", "cr7", "lm10"],
+            "tags": random.sample(TAG_POOL, 6) + ([f"live {live_num}"] if live_num else []),
             "categoryId": "17"
         },
         "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
