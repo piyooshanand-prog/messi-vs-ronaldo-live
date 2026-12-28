@@ -171,6 +171,7 @@
 
 <script>
   const TARGET = 2000;
+  const RUN_KEY = "mvr_match_" + (new URLSearchParams(location.search).get("run") || "default");
   const pipMap = { 1: [4], 2: [0,8], 3: [0,4,8], 4: [0,2,6,8], 5: [0,2,4,6,8], 6: [0,2,3,5,6,8] };
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -208,7 +209,44 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  let scoreM = 0, scoreR = 0, turn = 'messi', gameOver = false, ws = null, lastLeader = 'tie';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(RUN_KEY) || "{}"); } catch (_) {}
+
+  let scoreM = Number(saved.scoreM || 0);
+  let scoreR = Number(saved.scoreR || 0);
+  let turn = saved.turn || 'messi';
+  let gameOver = Boolean(saved.gameOver || false);
+  let lastLeader = saved.lastLeader || 'tie';
+  let winnerSent = Boolean(saved.winnerSent || false);
+  let ws = null;
+
+  document.getElementById('score-messi').innerText = scoreM;
+  document.getElementById('score-ronaldo').innerText = scoreR;
+
+  function saveState() {
+    try {
+      localStorage.setItem(RUN_KEY, JSON.stringify({
+        scoreM, scoreR, turn, gameOver, lastLeader, winnerSent
+      }));
+    } catch (_) {}
+  }
+
+  function triggerWinner(winner) {
+    gameOver = true;
+    saveState();
+    document.getElementById('winner-name').innerText = '🏆 ' + winner + ' WINS!';
+    document.getElementById('winner-popup').classList.add('show');
+    if (!winnerSent && ws && ws.readyState === 1) {
+      winnerSent = true;
+      saveState();
+      ws.send(JSON.stringify({ event: 'winner', player: winner }));
+    }
+  }
+
+  if (gameOver) {
+    const winner = scoreM >= TARGET ? 'MESSI' : 'RONALDO';
+    triggerWinner(winner);
+  }
 
   function addPointsOneByOne(isM, val) {
     let count = 0;
@@ -223,6 +261,7 @@
       count++;
       if (isM) { scoreM++; scoreEl.innerText = scoreM; }
       else { scoreR++; scoreEl.innerText = scoreR; }
+      saveState();
 
       playPointSound(count);
       scoreEl.classList.add('bump');
@@ -235,6 +274,7 @@
       const newLeader = scoreM > scoreR ? 'messi' : (scoreR > scoreM ? 'ronaldo' : 'tie');
       if (newLeader !== lastLeader && scoreM > 50) {
         lastLeader = newLeader;
+        saveState();
         if (ws && ws.readyState === 1) {
           ws.send(JSON.stringify({
             event: 'highlight',
@@ -245,25 +285,26 @@
       }
 
       if (scoreM >= TARGET || scoreR >= TARGET) {
-        gameOver = true;
         clearInterval(stepTimer);
         clearInterval(gameLoop);
         const winner = scoreM >= TARGET ? 'MESSI' : 'RONALDO';
-        document.getElementById('winner-name').innerText = '🏆 ' + winner + ' WINS!';
-        document.getElementById('winner-popup').classList.add('show');
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: 'winner', player: winner }));
+        triggerWinner(winner);
       }
     }, 200);
   }
 
   const gameLoop = setInterval(() => {
-    if (gameOver) return;
+    if (gameOver) {
+      clearInterval(gameLoop);
+      return;
+    }
     const isM = (turn === 'messi');
     const diceEl = document.getElementById(isM ? 'dice-messi' : 'dice-ronaldo');
     document.getElementById('turn-dot').className = 'turn-dot ' + (isM ? 'left' : 'right');
     diceEl.classList.add('rolling');
 
     setTimeout(() => {
+      if (gameOver) return;
       const val = getBalancedRoll(isM);
       drawDice(isM ? 'dice-messi' : 'dice-ronaldo', val);
       diceEl.classList.remove('rolling');
@@ -274,12 +315,15 @@
 
       addPointsOneByOne(isM, val);
       turn = isM ? 'ronaldo' : 'messi';
+      saveState();
     }, 350);
   }, 4500);
 
   function connectWS() {
+    if (gameOver) return;
     ws = new WebSocket('ws://localhost:8765');
     ws.onmessage = (e) => {
+      if (gameOver) return;
       const data = JSON.parse(e.data);
       if (data.type === 'promo') {
         const box = document.getElementById('promo-popup');
@@ -293,7 +337,9 @@
         setTimeout(() => box.classList.remove('show'), 4500);
       }
     };
-    ws.onclose = () => setTimeout(connectWS, 3000);
+    ws.onclose = () => {
+      if (!gameOver) setTimeout(connectWS, 3000);
+    };
   }
   connectWS();
 </script>
