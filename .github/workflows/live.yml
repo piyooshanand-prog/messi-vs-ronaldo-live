@@ -1,9 +1,12 @@
 name: Daily Messi vs Ronaldo 2Hr Live
 
 on:
-  schedule:
-    - cron: '30 16 * * *'  # 16:30 UTC = 10:00 PM IST daily
-  workflow_dispatch:       # Manual test button
+  workflow_dispatch:       # cron-job.org se roz 10 PM IST par, ya manual button se
+
+# Ek time par ek hi live chalega (same stream key par do run na takrayein)
+concurrency:
+  group: daily-live
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -27,6 +30,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
+          python3 cleanup_live.py
           python3 create_broadcast.py
           git config user.name "AutoLive Bot"
           git config user.email "bot@github.com"
@@ -59,6 +63,15 @@ jobs:
             -c:a aac -b:a 128k -ar 44100 \
             -map 0:v -map 1:a -flags +global_header \
             -t 8400 -f tee "[f=flv]rtmp://a.rtmp.youtube.com/live2/${YT_STREAM_KEY}|[f=flv]/tmp/live_record.flv" || true
+
+      - name: End Live Properly
+        if: always()
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python3 cleanup_live.py
 
       - name: Cut & Upload Auto Shorts
         if: always()
