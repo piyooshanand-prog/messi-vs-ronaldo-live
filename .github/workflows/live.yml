@@ -14,9 +14,11 @@ permissions:
 jobs:
   stream:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # queue me ruka run bhi latest state.json le
 
       - name: Install Dependencies
         run: |
@@ -36,7 +38,7 @@ jobs:
           git config user.email "bot@github.com"
           git add state.json
           git commit -m "Update live number" || true
-          git push
+          git push || { git pull --rebase && git push; } || echo "state.json push failed"
 
       - name: Start Virtual Display, Audio & Stream
         env:
@@ -52,7 +54,10 @@ jobs:
           sleep 2
 
           python3 bot.py &
-          sleep 5
+          for i in $(seq 1 30); do
+            curl -sf -o /dev/null http://localhost:8000/index.html && break
+            sleep 1
+          done
 
           chromium-browser --no-sandbox --disable-gpu --disable-dev-shm-usage --disable-software-rasterizer --autoplay-policy=no-user-gesture-required --kiosk --window-size=1080,1920 --window-position=0,0 http://localhost:8000/index.html &
           sleep 6
