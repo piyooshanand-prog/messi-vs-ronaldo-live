@@ -2,6 +2,7 @@ import json, os, random, subprocess
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
+from PIL import ImageFont
 
 VIDEO_FILE = "/tmp/live_record.flv"
 HIGHLIGHTS_FILE = "/tmp/highlights.json"
@@ -58,23 +59,80 @@ for h in ranked:
 
 selected = selected[:2]
 
+# Har list ki ginti odd hai, taaki text jaldi repeat na ho
+WINNER_HOOKS = [
+    "{label} WINS THE WAR!", "GAME OVER! {label} WINS", "{label} HITS 2000!",
+    "THE FINAL ROLL!", "{label} TAKES THE CROWN", "IT IS OVER!",
+    "{label} FANS, CELEBRATE!", "WHAT A FINISH!", "2000 REACHED!",
+    "{label} SEALS IT!", "WATCH THE LAST ROLL", "{label} OWNS THIS ONE",
+    "{label} GETS THERE FIRST",
+]
+TIE_HOOKS = [
+    "DEAD EVEN!", "IT IS A TIE!", "NOBODY IS AHEAD!", "SAME SCORE?!",
+    "LEVEL AGAIN!", "WHO BREAKS IT?", "NECK AND NECK!", "THE GAP IS ZERO!",
+    "NEXT ROLL DECIDES?", "TOO CLOSE TO CALL", "ALL SQUARE NOW!",
+    "PICK A SIDE NOW!", "CAN YOU CALL IT?",
+]
+LEAD_HOOKS = [
+    "{label} TAKES THE LEAD!", "{label} IS AHEAD NOW!", "SCOREBOARD FLIPPED!",
+    "WAIT, {label} LEADS?", "CAN {label} HOLD IT?", "{label} STRIKES BACK!",
+    "NEW LEADER ALERT!", "{label} JUST PASSED!", "THE TABLES TURNED!",
+    "{label} ON TOP!", "DID YOU SEE THAT?", "{label} MOVES IN FRONT",
+    "ONE ROLL CHANGED IT", "{label} FANS, LOOK!", "MOMENTUM SHIFT!",
+    "THE DICE PICK {label}", "WATCH {label} GO!",
+]
+CTA_LINES = [
+    "SUBSCRIBE & LIKE!", "COMMENT YOUR GOAT!", "MESSI OR RONALDO?",
+    "PICK YOUR SIDE BELOW", "SUBSCRIBE FOR MORE!", "WHO WINS NEXT TIME?",
+    "DROP YOUR PICK!",
+]
+FOOTER_LINES = [
+    "FULL BATTLE ON OUR CHANNEL", "NEW LIVE BATTLE DAILY", "JOIN THE NEXT LIVE",
+    "SEE THE LIVE TAB", "WATCH US PLAY IT LIVE", "MORE ON OUR CHANNEL",
+    "PLAY ALONG IN LIVE CHAT",
+]
 WINNER_TITLES = [
-    "🏆 {label} Finishes Target 2000 in Style! #{n} #shorts",
-    "🔥 {label} Wins the Dice War! Wait for End #{n} #shorts",
-    "👑 GOAT Moment: {label} Seals 2000 Points #{n} #shorts",
-    "⚡ Last-Stretch Drama! {label} Takes Crown #{n} #shorts",
+    "{label} Wins The Dice War", "The Final Roll Goes To {label}",
+    "{label} Reaches 2000 First", "Game Over, {label} Takes It",
+    "{label} Seals The Battle", "How {label} Finished It",
+    "{label} Fans Will Love This Ending", "The Moment {label} Won",
+    "Target 2000 Done By {label}", "{label} Claims The Crown",
+    "Last Seconds Before {label} Won", "What A Finish From {label}",
+    "{label} Ends The Fight",
 ]
 TIE_TITLES = [
-    "😱 Scores Locked! Crazy Messi vs Ronaldo Tie #{n} #shorts",
-    "🤯 Neck-and-Neck Dice Tension! #{n} #shorts #football",
-    "🎲 Zero Gap! Insane Tie Moment #{n} #shorts",
+    "Messi And Ronaldo Are Dead Level", "A Tie In The Middle Of The War",
+    "Same Score, Who Breaks It?", "Nobody Is Ahead Right Now",
+    "The Gap Just Became Zero", "Neck And Neck Dice Battle",
+    "Can You Guess Who Pulls Ahead?", "All Square Between The Legends",
+    "This Tie Changes Everything", "The Closest Moment Of The Match",
+    "Level Again In The GOAT Battle", "One Roll Could Decide It",
+    "Too Close To Call",
 ]
 LEAD_TITLES = [
-    "🚀 {label} Flips the Scoreboard! #{n} #shorts",
-    "⚽ Big Swing! {label} Grabs Control #{n} #shorts",
-    "💥 Comeback Alert: {label} Moves Ahead #{n} #shorts",
-    "👀 Can They Hold It? {label} Leads #{n} #shorts",
+    "{label} Flips The Scoreboard", "{label} Takes The Lead",
+    "Did {label} Just Do That?", "The Comeback Of {label}",
+    "{label} Moves In Front", "Can {label} Stay Ahead?",
+    "One Roll Puts {label} On Top", "Big Swing Towards {label}",
+    "{label} Grabs Control", "Momentum Is With {label}",
+    "Watch {label} Overtake", "New Leader In The Dice War: {label}",
+    "{label} Turns It Around", "Nobody Expected This From {label}",
+    "{label} Is Not Done Yet", "The Dice Favour {label}",
+    "Lead Change! {label} Is Ahead",
 ]
+TITLE_TAILS = [
+    "👀", "🔥", "⚽🎲", "| Who's Your GOAT?",
+    "😱", "| Pick A Side ⚔️", "| Messi or Ronaldo?",
+    "😳", "| Comment Your Pick", "👇", "🐐",
+]
+
+
+def pick(pool, n):
+    """Random jaisa order, lekin poori list khatam hone tak repeat nahi."""
+    order = pool[:]
+    random.Random(7).shuffle(order)
+    return order[n % len(order)]
+
 
 TAG_POOL = [
     "shorts", "messi vs ronaldo", "messi", "ronaldo", "cr7", "lm10",
@@ -94,6 +152,20 @@ youtube = build("youtube", "v3", credentials=creds)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 n_tag = f"L{live_num}" if live_num else "LIVE"
 
+
+def draw(name, text, size, color, box, pad, y):
+    # Text screen se bahar na jaye, isliye font size apne aap chhota hota hai
+    while size > 30 and ImageFont.truetype(FONT, size).getlength(text) > 1000:
+        size -= 2
+    path = f"/tmp/{name}.txt"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return (
+        f"drawtext=fontfile={FONT}:textfile={path}:expansion=none:fontcolor={color}:"
+        f"fontsize={size}:box=1:boxcolor={box}:boxborderw={pad}:x=(w-text_w)/2:y={y}"
+    )
+
+
 for idx, h in enumerate(selected, start=1):
     t = max(0, int(h.get("time", 0)))
     start = max(0, t - 20)
@@ -102,25 +174,21 @@ for idx, h in enumerate(selected, start=1):
 
     kind = h.get("kind", "lead")
     label = str(h.get("label", "MATCH")).upper()
+    hooks, titles = {
+        "winner": (WINNER_HOOKS, WINNER_TITLES),
+        "tie": (TIE_HOOKS, TIE_TITLES),
+    }.get(kind, (LEAD_HOOKS, LEAD_TITLES))
 
-    if kind == "winner":
-        top_text = f"{label} WINS AT 2000!"
-        title = random.choice(WINNER_TITLES).format(label=label, n=n_tag)
-    elif kind == "tie":
-        top_text = "INSANE TIE MOMENT!"
-        title = random.choice(TIE_TITLES).format(label=label, n=n_tag)
-    else:
-        top_text = f"{label} TAKES THE LEAD!"
-        title = random.choice(LEAD_TITLES).format(label=label, n=n_tag)
+    # Live number se ginti banti hai, isliye har live me text badalta hai
+    n = int(live_num) * 2 + idx if live_num else random.randrange(100000)
+    top_text = pick(hooks, n).format(label=label)
+    title = f"{pick(titles, n).format(label=label)} {pick(TITLE_TAILS, n)} #{n_tag} #shorts"
 
-    vf = (
-        f"drawtext=fontfile={FONT}:text='{top_text}':fontcolor=yellow:fontsize=62:"
-        f"box=1:boxcolor=black@0.75:boxborderw=18:x=(w-text_w)/2:y=120,"
-        f"drawtext=fontfile={FONT}:text='SUBSCRIBE & LIKE!':fontcolor=white:fontsize=54:"
-        f"box=1:boxcolor=red@0.85:boxborderw=16:x=(w-text_w)/2:y=h-290,"
-        f"drawtext=fontfile={FONT}:text='FULL LIVE LINK IN DESCRIPTION':fontcolor=yellow:fontsize=40:"
-        f"box=1:boxcolor=black@0.75:boxborderw=12:x=(w-text_w)/2:y=h-195"
-    )
+    vf = ",".join([
+        draw("hook", top_text, 66, "yellow", "black@0.75", 18, "60"),
+        draw("cta", pick(CTA_LINES, n), 54, "white", "red@0.85", 16, "h-290"),
+        draw("footer", pick(FOOTER_LINES, n), 40, "yellow", "black@0.75", 12, "h-195"),
+    ])
 
     cmd = [
         "ffmpeg", "-y", "-ss", str(start), "-i", VIDEO_FILE, "-t", str(duration),
