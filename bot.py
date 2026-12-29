@@ -44,8 +44,13 @@ async def prepare_roll_clips():
             path = f"/tmp/rolls/{player}_{val}.mp3"
             if not os.path.exists(path):
                 text = f"{player.capitalize()} {val}"
-                communicate = edge_tts.Communicate(text, VOICE)
-                await communicate.save(path)
+                try:
+                    communicate = edge_tts.Communicate(text, VOICE)
+                    await asyncio.wait_for(communicate.save(path), timeout=15)
+                except Exception as e:
+                    print("Roll clip failed:", text, e)
+                    if os.path.exists(path):
+                        os.remove(path)
 
 def get_live_video_id(handle):
     if os.path.exists("/tmp/video_id.txt"):
@@ -158,22 +163,33 @@ async def chat_reader():
     if not video_id or MATCH_ENDED:
         return
 
-    chat = pytchat.create(video_id=video_id)
-    while chat.is_alive() and not MATCH_ENDED:
-        for c in chat.get().sync_items():
-            if MATCH_ENDED:
-                break
-            if SPEECH_QUEUE.qsize() < 15:
-                await SPEECH_QUEUE.put(("comment", c.author.name, c.message))
-        await asyncio.sleep(1)
+    # Chat band ho jaye ya shuru me na mile to dobara try karo; bot kabhi crash na ho
+    seen = set()
+    while not MATCH_ENDED:
+        try:
+            chat = pytchat.create(video_id=video_id)
+            while chat.is_alive() and not MATCH_ENDED:
+                for c in chat.get().sync_items():
+                    if MATCH_ENDED:
+                        break
+                    key = getattr(c, "id", None)
+                    if key and key in seen:
+                        continue
+                    seen.add(key)
+                    if SPEECH_QUEUE.qsize() < 15:
+                        await SPEECH_QUEUE.put(("comment", c.author.name, c.message))
+                await asyncio.sleep(1)
+        except Exception as e:
+            print("Chat error:", e)
+        await asyncio.sleep(15)
 
 async def main():
     if os.path.exists(END_FLAG):
         os.remove(END_FLAG)
-    await prepare_roll_clips()
+    # Server pehle chalu karo, taaki browser ko page turant mile
     threading.Thread(target=start_http, daemon=True).start()
     async with websockets.serve(ws_handler, "localhost", 8765):
-        await asyncio.gather(tts_worker(), promo_timer(), chat_reader())
+        await asyncio.gather(prepare_roll_clips(), tts_worker(), promo_timer(), chat_reader())
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
