@@ -320,8 +320,12 @@
   }, 4500);
 
   function connectWS() {
-    if (gameOver) return;
+    if (gameOver && winnerSent) return;
     ws = new WebSocket('ws://localhost:8765');
+    // Winner ka message pehle nahi ja paya ho to connect hote hi bhejo
+    ws.onopen = () => {
+      if (gameOver && !winnerSent) triggerWinner(scoreM >= TARGET ? 'MESSI' : 'RONALDO');
+    };
     ws.onmessage = (e) => {
       if (gameOver) return;
       const data = JSON.parse(e.data);
@@ -338,7 +342,7 @@
       }
     };
     ws.onclose = () => {
-      if (!gameOver) setTimeout(connectWS, 3000);
+      if (!gameOver || !winnerSent) setTimeout(connectWS, 3000);
     };
   }
   connectWS();
